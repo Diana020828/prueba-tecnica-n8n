@@ -1,0 +1,133 @@
+{
+  "name": "PRUEBA",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "/banner",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1120,
+        0
+      ],
+      "id": "ceddbd0d-b9bf-42ce-bcdd-09bf1e9c63eb",
+      "name": "Webhook",
+      "webhookId": "dce61ea0-3966-48b9-9a34-6c1f569c4f2b"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"{{ $json.recommended_banner }}\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        -160,
+        0
+      ],
+      "id": "83ca5bd2-3016-4320-aa03-0d634f24054d",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=SELECT c.name as category\nFROM sales s\nINNER JOIN products p ON s.product_id = p.id\nINNER JOIN categories c ON p.category_id = c.id\nWHERE s.user_id = {{ $('Webhook').item.json.query.user_id }}\n  AND s.status = 'completed'\nGROUP BY c.id, c.name\nORDER BY COUNT(s.id) DESC\nLIMIT 1;",
+        "options": {
+          "connectionTimeout": 5000
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        -820,
+        0
+      ],
+      "id": "ffb785d0-fc35-4d1f-89e3-dc50fc4570b2",
+      "name": "conección-bd-pgadmin",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "tSQ610HK2br3Go8f",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst postgresResult = $input.first().json;\nconst userId = $('Webhook').first().json.query.user_id;\n\nconst hadError = $input.first().json.error !== undefined;\n\n\nconst categoryBannerMap = {\n  'Tecnología': 'Accesorios PC',\n  'Moda': 'Nueva Colección Invierno',\n  'Hogar y Cocina': 'Ofertas para el Hogar',\n  'Deportes': 'Equipamiento Deportivo',\n  'Libros': 'Bestsellers del Mes',\n  'Juguetes': 'Juguetes en Descuento',\n  'Alimentos y Bebidas': 'Despensa Completa',\n  'Belleza y Cuidado Personal': 'Productos de Belleza',\n  'Automotriz': 'Accesorios para tu Auto',\n  'Mascotas': 'Todo para tu Mascota'\n};\n\nlet recommendedBanner;\nlet category = null;\nlet reason;\n\nif (hadError) {\n  recommendedBanner = 'Top Ventas General';\n  reason = 'Database timeout or error - Fallback to default';\n  category = 'error';\n}\n\nelse if (!postgresResult || !postgresResult.category || postgresResult.category === null) {\n  recommendedBanner = 'Top Ventas General';\n  reason = 'No purchase history';\n}\n\nelse {\n  category = postgresResult.category;\n  \n  if (categoryBannerMap[category]) {\n    recommendedBanner = categoryBannerMap[category];\n    reason = 'Based on purchase history';\n  } else {\n    recommendedBanner = 'Top Ventas General';\n    reason = 'Category not mapped';\n  }\n}\n\nreturn {\n  success: !hadError,\n  user_id: userId,\n  category: category,\n  recommended_banner: recommendedBanner,\n  reason: reason,\n  timestamp: new Date().toISOString()\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -440,
+        0
+      ],
+      "id": "2168dd8a-ee3d-4dfb-8d64-05b8dbc799a0",
+      "name": "Code"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "conección-bd-pgadmin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Webhook": {
+      "main": [
+        []
+      ]
+    },
+    "conección-bd-pgadmin": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a30959da-1e20-40e9-9208-20ab0cf2004a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ba759e7e7fe086aa457b3bbf08b43b0fa5d76e650d95f9605b4bb0daa07fbef5"
+  },
+  "id": "Hjd7HRab0ckUPgPc",
+  "tags": []
+}
