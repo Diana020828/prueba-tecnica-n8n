@@ -1,0 +1,6 @@
+# Volúmenes de Docker
+volumes/
+data/
+db/
+.env
+node_modules/
